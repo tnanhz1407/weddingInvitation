@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import Brand from "../../../components/Brand";
 import Footer from "../../../components/Footer";
 import Invitation from "../../../components/Invitation";
+import InvitationExperience from "../../../components/InvitationExperience";
 import { templates, sample } from "../../../lib/templates";
 export default async function Demo({
   params,
@@ -34,7 +35,7 @@ export default async function Demo({
           </Link>
         </div>
         <div className="demo-invitation">
-          <Invitation data={{ ...sample, template: t.id }} preview />
+          <InvitationExperience data={{...sample,template:t.id}}><Invitation data={{ ...sample, template: t.id }} preview /></InvitationExperience>
         </div>
       </main>
       <Footer />

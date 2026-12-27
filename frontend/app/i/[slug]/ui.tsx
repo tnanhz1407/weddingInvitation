@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import Invitation from "../../../components/Invitation";
+import InvitationExperience from "../../../components/InvitationExperience";
 import type { Attendance } from "../../../types/invitation";
 import { errorMessage, HttpError } from "../../../lib/api";
 import {
@@ -57,7 +58,7 @@ export default function PublicInvitation({ slug }: { slug: string }) {
         </section>
       ) : (
         <>
-          <Invitation data={data}>
+          <InvitationExperience key={slug} data={data}><Invitation data={data}>
             <section className="rsvp">
               <h3>Xác nhận tham dự</h3>
               {!sent && (
@@ -118,7 +119,7 @@ export default function PublicInvitation({ slug }: { slug: string }) {
               )}
               <p role="status">{status}</p>
             </section>
-          </Invitation>
+          </Invitation></InvitationExperience>
           <Link className="footer-link" href="/">
             Được tạo với mùa thương
           </Link>

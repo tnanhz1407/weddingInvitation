@@ -109,6 +109,7 @@ function EditorContent({
 }) {
   const [data, setData] = useState(initial(initialTemplate));
   const [record, setRecord] = useState<InvitationRecord | null>(null);
+  const [view, setView] = useState<"edit" | "preview">("edit");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const signed = ready ? !!session : null;
@@ -195,7 +196,8 @@ function EditorContent({
           <a href="#details">02 · Nội dung</a>
           <a href="#publish">03 · Xuất bản</a>
         </nav>
-        <div className="editor-grid">
+        <div className="editor-mobile-switch" aria-label="Chế độ trình sửa"><button type="button" aria-pressed={view==="edit"} data-editor-view="edit" onClick={()=>setView("edit")}>✎ Chỉnh nội dung</button><button type="button" aria-pressed={view==="preview"} data-editor-view="preview" onClick={()=>setView("preview")}>◇ Xem thiệp</button></div>
+        <div className="editor-grid" data-editor-mode={view}>
           <section className="panel editor-panel">
             <form
               action="/editor"
