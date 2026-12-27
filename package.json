@@ -1,1 +1,17 @@
-{"name":"wedding-invitation","private":true,"workspaces":["apps/*"],"scripts":{"dev:web":"npm run dev -w web","dev:api":"npm run dev -w api","test":"npm test -w api","build":"npm run build -w web"}}
+{
+  "name": "wedding-invitation",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "dev:frontend": "npm run dev -w frontend",
+    "dev:backend": "npm run dev -w backend",
+    "dev:web": "npm run dev:frontend",
+    "dev:api": "npm run dev:backend",
+    "typecheck": "npm run typecheck -w frontend",
+    "test": "npm test -w backend",
+    "build": "npm run build -w frontend"
+  }
+}

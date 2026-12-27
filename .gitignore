@@ -4,3 +4,7 @@ node_modules/
 .env.*
 !.env.example
 *.log
+
+*.tsbuildinfo
+frontend/.next/
+frontend/next-env.d.ts
