@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createApp, demoStore } from "../src/app.mjs";
+import type { AddressInfo } from "node:net";
+import { createApp, demoStore } from "../src/app.js";
 const input = {
   template: "garden",
   bride: "Mai",
@@ -18,8 +19,8 @@ test("invitation lifecycle, access isolation, published public detail and RSVP",
     origin: "http://localhost:3000",
   });
   const server = app.listen(0);
-  const url = `http://127.0.0.1:${server.address().port}`;
-  const req = (path, method = "GET", body, token) =>
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const req = (path: string, method = "GET", body?: unknown, token?: string) =>
     fetch(url + path, {
       method,
       headers: {
@@ -104,15 +105,15 @@ test("invitation lifecycle, access isolation, published public detail and RSVP",
     );
     assert.equal((await req("/public/" + card.slug)).status, 404);
   } finally {
-    await new Promise((resolve) => server.close(resolve));
+    await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
 
 test("extended designs and story/dress code survive publishing with server validation", async () => {
   const app = createApp({ store: demoStore(), demo: true });
   const server = app.listen(0);
-  const root = `http://127.0.0.1:${server.address().port}`;
-  const call = (path, method = "GET", body, token) =>
+  const root = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const call = (path: string, method = "GET", body?: unknown, token?: string) =>
     fetch(root + path, {
       method,
       headers: {
@@ -188,7 +189,7 @@ test("extended designs and story/dress code survive publishing with server valid
       400,
     );
   } finally {
-    await new Promise((resolve) => server.close(resolve));
+    await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
 
@@ -200,16 +201,16 @@ test("authenticated API operations use a request-scoped data adapter instead of 
   };
   const app = createApp({
     store: publicOnly,
-    storeForToken: (t) => {
+    storeForToken: (t: string) => {
       assert.equal(t, "owner-token");
       return base;
     },
-    verifyToken: async (t) =>
+    verifyToken: async (t: string) =>
       t === "owner-token" ? "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" : null,
   });
   const server = app.listen(0);
   try {
-    const root = "http://127.0.0.1:" + server.address().port;
+    const root = "http://127.0.0.1:" + (server.address() as AddressInfo).port;
     const r = await fetch(root + "/invitations", {
       method: "POST",
       headers: {
@@ -222,6 +223,6 @@ test("authenticated API operations use a request-scoped data adapter instead of 
     const card = await r.json();
     assert.equal(card.owner_id, "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
   } finally {
-    await new Promise((resolve) => server.close(resolve));
+    await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });

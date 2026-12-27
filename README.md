@@ -17,9 +17,12 @@ frontend/      # Next.js + React + TypeScript + Tailwind CSS
   features/    # Auth + invitation API/query hooks
   types/       # invitation and RSVP contracts
   public/      # images
-backend/       # Node.js Express API
-  src/         # API, Supabase adapter
-  test/        # API tests
+backend/       # Node.js + Express + TypeScript (Modular Monolith)
+  src/
+    modules/   # auth, invitations, rsvp (route/service/repository/types)
+    infrastructure/ # Supabase and demo repositories
+    shared/    # env, HTTP middleware, errors
+  test/        # API and business-module tests
 supabase/      # database migrations
 docs/          # notes and tests
 ```
@@ -46,7 +49,7 @@ npm test
 npm run typecheck
 npm run build
 ```
-Mã nguồn: Next.js App Router / React / TypeScript (TSX) / Tailwind CSS 4 / Axios / TanStack Query, Node.js / Express, Supabase PostgreSQL / Auth. Không chứa secret hay khóa service role.
+Mã nguồn: Next.js App Router / React / TypeScript (TSX) / Tailwind CSS 4 / Axios / TanStack Query, Node.js / Express / TypeScript Modular Monolith, Supabase PostgreSQL / Auth. Không chứa secret hay khóa service role.
 
 ## Data fetching frontend
 - `frontend/lib/http-client.ts`: Axios instance factory, typed requests, errors, timeout 15s, AbortSignal, credentials explicitly scoped per private request.
@@ -54,3 +57,6 @@ Mã nguồn: Next.js App Router / React / TypeScript (TSX) / Tailwind CSS 4 / Ax
 - `frontend/features/auth/`: Supabase Auth và session context; chuyển user hoặc logout hủy và xóa cache private. Không để access token trong query key.
 - `frontend/features/invitations/invitations.api.ts`: REST functions; `invitations.queries.ts`: useQuery/useMutation, invalidation sau sửa, xuất bản, RSVP.
 - `frontend/test/`: kiểm thử Axios header, lỗi/cancel và cách ly cache; `npm test` chạy cả frontend và backend.
+
+## Backend Modular Monolith
+Xem chi tiết [backend/README.md](backend/README.md). Một API server, một database, ba module nghiệp vụ độc lập theo interface. Dev chạy TypeScript qua tsx loader; build production thành JavaScript. Migrations Supabase hiện có không thay đổi.

@@ -8,3 +8,4 @@ node_modules/
 *.tsbuildinfo
 frontend/.next/
 frontend/next-env.d.ts
+backend/dist/
