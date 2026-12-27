@@ -13,7 +13,8 @@ Nền tảng thiệp cưới trực tuyến cho nhiều cặp đôi, lấy cảm
 frontend/      # Next.js + React + TypeScript + Tailwind CSS
   app/         # App Router: routes, dashboard, editor, guest invitation
   components/  # reusable UI
-  lib/         # API, templates
+  lib/         # Axios client, templates
+  features/    # Auth + invitation API/query hooks
   types/       # invitation and RSVP contracts
   public/      # images
 backend/       # Node.js Express API
@@ -45,4 +46,11 @@ npm test
 npm run typecheck
 npm run build
 ```
-Mã nguồn: Next.js App Router / React / TypeScript (TSX) / Tailwind CSS 4, Node.js / Express, Supabase PostgreSQL / Auth. Không chứa secret hay khóa service role.
+Mã nguồn: Next.js App Router / React / TypeScript (TSX) / Tailwind CSS 4 / Axios / TanStack Query, Node.js / Express, Supabase PostgreSQL / Auth. Không chứa secret hay khóa service role.
+
+## Data fetching frontend
+- `frontend/lib/http-client.ts`: Axios instance factory, typed requests, errors, timeout 15s, AbortSignal, credentials explicitly scoped per private request.
+- `frontend/app/providers.tsx`: QueryClientProvider; queries cache trong RAM, retry tối đa một lần cho network/5xx, mutations không tự retry.
+- `frontend/features/auth/`: Supabase Auth và session context; chuyển user hoặc logout hủy và xóa cache private. Không để access token trong query key.
+- `frontend/features/invitations/invitations.api.ts`: REST functions; `invitations.queries.ts`: useQuery/useMutation, invalidation sau sửa, xuất bản, RSVP.
+- `frontend/test/`: kiểm thử Axios header, lỗi/cancel và cách ly cache; `npm test` chạy cả frontend và backend.

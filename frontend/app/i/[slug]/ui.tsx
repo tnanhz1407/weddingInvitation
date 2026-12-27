@@ -1,56 +1,58 @@
 "use client";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import Invitation from "../../../components/Invitation";
-import type {
-  PublicInvitation as PublicInvitationRecord,
-  Attendance,
-} from "../../../types/invitation";
-import { request, errorMessage } from "../../../lib/api";
+import type { Attendance } from "../../../types/invitation";
+import { errorMessage, HttpError } from "../../../lib/api";
+import {
+  usePublicInvitationQuery,
+  useSubmitRsvpMutation,
+} from "../../../features/invitations/invitations.queries";
 export default function PublicInvitation({ slug }: { slug: string }) {
-  const [data, setData] = useState<PublicInvitationRecord | null>(null),
-    [status, setStatus] = useState("Đang tải thiệp…"),
-    [attendance, setAttendance] = useState<Attendance>("yes"),
-    [busy, setBusy] = useState(false),
-    [sent, setSent] = useState(false);
-  useEffect(() => {
-    request<PublicInvitationRecord>("/public/" + encodeURIComponent(slug))
-      .then((x) => {
-        setData(x);
-        setStatus("");
-      })
-      .catch(() =>
-        setStatus("Thiệp này chưa được xuất bản hoặc không tồn tại."),
-      );
-  }, [slug]);
+  const invitation = usePublicInvitationQuery(slug);
+  const submission = useSubmitRsvpMutation(slug);
+  const data = invitation.isError ? null : invitation.data;
+  const [status, setStatus] = useState("");
+  const [attendance, setAttendance] = useState<Attendance>("yes");
+  const [sent, setSent] = useState(false);
+  const busy = submission.isPending;
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setBusy(true);
     setStatus("");
     const form = new FormData(e.currentTarget);
     try {
-      await request("/public/" + encodeURIComponent(slug) + "/rsvp", {
-        method: "POST",
-        body: {
-          name: form.get("name"),
-          attendance,
-          count: attendance === "no" ? 0 : Number(form.get("count")),
-          message: form.get("message"),
-        },
+      await submission.mutateAsync({
+        name: String(form.get("name") ?? ""),
+        attendance,
+        count: attendance === "no" ? 0 : Number(form.get("count")),
+        message: String(form.get("message") ?? ""),
       });
       setSent(true);
       setStatus("Cảm ơn bạn đã phản hồi!");
     } catch (e) {
       setStatus(errorMessage(e));
-    } finally {
-      setBusy(false);
     }
   }
+  const pageStatus = invitation.isPending
+    ? "Đang tải thiệp…"
+    : invitation.isError
+      ? invitation.error instanceof HttpError && invitation.error.status === 404
+        ? "Thiệp này chưa được xuất bản hoặc không tồn tại."
+        : errorMessage(invitation.error)
+      : "Không tìm thấy thiệp.";
   return (
     <main className="public-page">
       {!data ? (
         <section className="panel">
-          <h1>{status}</h1>
+          <h1>{pageStatus}</h1>
+          {invitation.isError && (
+            <button
+              className="outline"
+              onClick={() => void invitation.refetch()}
+            >
+              Thử lại
+            </button>
+          )}
           <Link href="/">Về trang chủ</Link>
         </section>
       ) : (

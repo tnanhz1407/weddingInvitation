@@ -9,7 +9,16 @@ import type {
   InvitationRecord,
 } from "../../types/invitation";
 import { templates, sample, isTemplateId } from "../../lib/templates";
-import { request, token, errorMessage } from "../../lib/api";
+import { errorMessage } from "../../lib/api";
+import {
+  useAuthSession,
+  type AuthSession,
+} from "../../features/auth/auth-provider";
+import {
+  useInvitationQuery,
+  useSaveInvitationMutation,
+  usePublicationMutation,
+} from "../../features/invitations/invitations.queries";
 const initial = (template?: string): InvitationFields => ({
   ...sample,
   template: isTemplateId(template) ? template : "garden",
@@ -67,45 +76,63 @@ function readLocalDraft(): Partial<InvitationFields> | null {
     return null;
   }
 }
-export default function Editor({
-  initialTemplate,
-  id,
-}: {
+export default function Editor(props: {
   initialTemplate?: string;
   id?: string;
 }) {
-  const [data, setData] = useState(initial(initialTemplate)),
-    [record, setRecord] = useState<InvitationRecord | null>(null),
-    [notice, setNotice] = useState(""),
-    [busy, setBusy] = useState(false),
-    [signed, setSigned] = useState<boolean | null>(null),
-    [qr, setQr] = useState(""),
-    [link, setLink] = useState("");
-  useEffect(() => {
-    (async () => {
-      try {
-        const t = await token();
-        setSigned(!!t);
-        if (id && t) {
-          const r = await request<InvitationRecord>(
-            "/invitations/" + encodeURIComponent(id),
-            { required: true },
-          );
-          setData(r);
-          setRecord(r);
-        } else if (id && !t) setNotice("Đăng nhập để chỉnh sửa thiệp.");
-        else if (t) {
-          const draft = readLocalDraft();
-          if (draft) {
-            setData((d) => ({ ...d, ...draft }));
-            sessionStorage.removeItem("wedding_pending_draft");
-          }
-        }
-      } catch (e) {
-        setNotice(errorMessage(e));
+  const { ready, session } = useAuthSession();
+  return (
+    <EditorContent
+      key={
+        (session?.scope ?? "guest") +
+        "|" +
+        (props.id ?? "") +
+        "|" +
+        (props.initialTemplate ?? "")
       }
-    })();
-  }, [id]);
+      {...props}
+      ready={ready}
+      session={session}
+    />
+  );
+}
+function EditorContent({
+  initialTemplate,
+  id,
+  ready,
+  session,
+}: {
+  initialTemplate?: string;
+  id?: string;
+  ready: boolean;
+  session: AuthSession | null;
+}) {
+  const [data, setData] = useState(initial(initialTemplate));
+  const [record, setRecord] = useState<InvitationRecord | null>(null);
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const signed = ready ? !!session : null;
+  const [qr, setQr] = useState("");
+  const [link, setLink] = useState("");
+  const detail = useInvitationQuery(session, id);
+  const saveMutation = useSaveInvitationMutation(session);
+  const publicationMutation = usePublicationMutation(session);
+  // Initialize once when opening an existing invitation. Background cache
+  // refreshes must not overwrite unsaved edits.
+  useEffect(() => {
+    if (detail.data && !record) {
+      setData(detail.data);
+      setRecord(detail.data);
+    }
+  }, [detail.data, record]);
+  useEffect(() => {
+    if (id || !session) return;
+    const draft = readLocalDraft();
+    if (draft) {
+      setData((d) => ({ ...d, ...draft }));
+      sessionStorage.removeItem("wedding_pending_draft");
+    }
+  }, [id, session]);
   useEffect(() => {
     if (record?.status === "published") {
       const url = window.location.origin + "/i/" + record.slug;
@@ -123,19 +150,21 @@ export default function Editor({
     value: InvitationFields[K],
   ) => setData((d) => ({ ...d, [key]: value }));
   async function save(publish = false) {
+    if (busy || !session || (id && !record)) return;
     setBusy(true);
     setNotice("");
     try {
-      let r = await request<InvitationRecord>(
-        record ? "/invitations/" + record.id : "/invitations",
-        { method: record ? "PATCH" : "POST", body: data, required: true },
-      );
-      if (publish)
-        r = await request<InvitationRecord>(
-          "/invitations/" + r.id + "/publish",
-          { method: "POST", body: {}, required: true },
-        );
+      let r = await saveMutation.mutateAsync({ id: record?.id, data });
+      // Preserve the newly allocated ID before a separate publish call:
+      // a failed publish should not create a second invitation on retry.
       setRecord(r);
+      if (publish) {
+        r = await publicationMutation.mutateAsync({
+          id: r.id,
+          published: true,
+        });
+        setRecord(r);
+      }
       setNotice(publish ? "Thiệp đã xuất bản!" : "Đã lưu thiệp.");
     } catch (e) {
       setNotice(errorMessage(e));
@@ -296,7 +325,7 @@ export default function Editor({
                       className="outline"
                       type="submit"
                       value="draft"
-                      disabled={busy || signed === null}
+                      disabled={busy || signed === null || (!!id && !record)}
                     >
                       Lưu bản nháp
                     </button>
@@ -304,7 +333,7 @@ export default function Editor({
                       className="btn"
                       type="submit"
                       value="publish"
-                      disabled={busy || signed === null}
+                      disabled={busy || signed === null || (!!id && !record)}
                     >
                       Xuất bản ↗
                     </button>
@@ -313,7 +342,11 @@ export default function Editor({
               </div>
             </form>
             <p role="status" className="notice">
-              {notice}
+              {detail.isError
+                ? errorMessage(detail.error)
+                : id && detail.isPending && session
+                  ? "Đang tải thiệp…"
+                  : notice}
             </p>
             {link && (
               <div className="share">
@@ -341,14 +374,15 @@ export default function Editor({
                 <button
                   type="button"
                   className="text-link"
+                  disabled={publicationMutation.isPending || busy}
                   onClick={async () => {
                     try {
                       if (!record) return;
                       setRecord(
-                        await request<InvitationRecord>(
-                          "/invitations/" + record.id + "/unpublish",
-                          { method: "POST", body: {}, required: true },
-                        ),
+                        await publicationMutation.mutateAsync({
+                          id: record.id,
+                          published: false,
+                        }),
                       );
                       setNotice("Đã ngừng xuất bản.");
                     } catch (e) {

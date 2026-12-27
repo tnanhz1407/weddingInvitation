@@ -4,39 +4,43 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Brand from "../../components/Brand";
 import Invitation from "../../components/Invitation";
-import type { InvitationRecord, RsvpRecord } from "../../types/invitation";
-import { request, token, logout, errorMessage } from "../../lib/api";
+import { errorMessage } from "../../lib/api";
+import {
+  useAuthSession,
+  type AuthSession,
+} from "../../features/auth/auth-provider";
+import {
+  useInvitationsQuery,
+  useRsvpsQuery,
+} from "../../features/invitations/invitations.queries";
 export default function Dashboard() {
   const router = useRouter();
-  const [items, setItems] = useState<InvitationRecord[]>([]),
-    [notice, setNotice] = useState(""),
-    [loading, setLoading] = useState(true),
-    [responses, setResponses] = useState<RsvpRecord[] | null>(null);
+  const { ready, session } = useAuthSession();
   useEffect(() => {
-    (async () => {
-      try {
-        if (!(await token())) return router.replace("/login");
-        setItems(
-          await request<InvitationRecord[]>("/invitations", { required: true }),
-        );
-      } catch (e) {
-        setNotice(errorMessage(e));
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [router]);
-  async function show(id: string) {
-    try {
-      setResponses(
-        await request<RsvpRecord[]>("/invitations/" + id + "/rsvps", {
-          required: true,
-        }),
-      );
-    } catch (e) {
-      setNotice(errorMessage(e));
-    }
-  }
+    if (ready && !session) router.replace("/login");
+  }, [ready, session, router]);
+  if (!ready || !session)
+    return (
+      <>
+        <Brand />
+        <main className="wrap section">
+          <p>Đang tải…</p>
+        </main>
+      </>
+    );
+  return <DashboardContent key={session.scope} session={session} />;
+}
+function DashboardContent({ session }: { session: AuthSession }) {
+  const router = useRouter();
+  const { logout } = useAuthSession();
+  const [notice, setNotice] = useState("");
+  const [selected, setSelected] = useState<string>();
+  const invitations = useInvitationsQuery(session);
+  const rsvps = useRsvpsQuery(session, selected);
+  const items = invitations.data ?? [];
+  const responses = rsvps.isSuccess ? rsvps.data : null;
+  const loading = invitations.isPending;
+  const show = (id: string) => setSelected(id);
   return (
     <>
       <Brand />
@@ -52,8 +56,12 @@ export default function Dashboard() {
           <button
             className="outline"
             onClick={async () => {
-              await logout();
-              router.push("/login");
+              try {
+                await logout();
+                router.push("/login");
+              } catch (e) {
+                setNotice(errorMessage(e));
+              }
             }}
           >
             Đăng xuất
@@ -61,6 +69,17 @@ export default function Dashboard() {
         </div>
         {loading ? (
           <p>Đang tải…</p>
+        ) : invitations.isError ? (
+          <div className="panel">
+            <p role="alert">{errorMessage(invitations.error)}</p>
+            <button
+              type="button"
+              className="outline"
+              onClick={() => void invitations.refetch()}
+            >
+              Thử lại
+            </button>
+          </div>
         ) : !items.length ? (
           <div className="panel empty">
             <h2>Chưa có thiệp nào</h2>
@@ -100,6 +119,10 @@ export default function Dashboard() {
               </article>
             ))}
           </div>
+        )}
+        {selected && rsvps.isPending && <p role="status">Đang tải phản hồi…</p>}
+        {selected && rsvps.isError && (
+          <p role="alert">{errorMessage(rsvps.error)}</p>
         )}
         {responses && (
           <section className="panel section">

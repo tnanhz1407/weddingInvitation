@@ -11,7 +11,7 @@
     "dev:web": "npm run dev:frontend",
     "dev:api": "npm run dev:backend",
     "typecheck": "npm run typecheck -w frontend",
-    "test": "npm test -w backend",
+    "test": "npm test -w backend && npm test -w frontend",
     "build": "npm run build -w frontend"
   }
 }

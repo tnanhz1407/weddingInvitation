@@ -1,19 +1,23 @@
 "use client";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Brand from "../../components/Brand";
-import { authClient, request, errorMessage } from "../../lib/api";
+import { errorMessage } from "../../lib/api";
+import { authClient } from "../../features/auth/auth.api";
+import { useAuthSession } from "../../features/auth/auth-provider";
+import {
+  useHealthQuery,
+  useDemoLoginMutation,
+} from "../../features/auth/auth.queries";
 export default function Login() {
   const router = useRouter(),
     [register, setRegister] = useState(false),
     [notice, setNotice] = useState(""),
-    [busy, setBusy] = useState(false),
-    [demo, setDemo] = useState(false);
-  useEffect(() => {
-    request<{ demo: boolean }>("/health")
-      .then((x) => setDemo(x.demo))
-      .catch(() => {});
-  }, []);
+    [busy, setBusy] = useState(false);
+  const { refresh } = useAuthSession();
+  const health = useHealthQuery();
+  const demo = health.data?.demo ?? false;
+  const demoLogin = useDemoLoginMutation();
   function destination() {
     const raw = new URLSearchParams(window.location.search).get("next");
     return raw && /^\/editor(?:\?|$)/.test(raw) ? raw : "/dashboard";
@@ -26,11 +30,10 @@ export default function Login() {
     try {
       if (!authClient) {
         if (!demo) throw new Error("Chưa cấu hình Supabase Auth.");
-        const result = await request<{ token: string }>("/auth/demo", {
-          method: "POST",
-          body: {},
-        });
+        const result = await demoLogin.mutateAsync();
         localStorage.setItem("wedding_demo_token", result.token);
+        await refresh();
+        demoLogin.reset();
         router.push(destination());
         return;
       }
@@ -44,6 +47,7 @@ export default function Login() {
         setNotice("Kiểm tra email để xác nhận tài khoản, sau đó đăng nhập.");
         return;
       }
+      await refresh();
       router.push(destination());
     } catch (e) {
       setNotice(errorMessage(e));
@@ -94,7 +98,7 @@ export default function Login() {
           <button
             className="btn"
             type="submit"
-            disabled={busy || (!authClient && !demo)}
+            disabled={busy || demoLogin.isPending || (!authClient && !demo)}
           >
             {busy
               ? "Đang xử lý…"
