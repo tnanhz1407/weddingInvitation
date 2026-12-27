@@ -1,27 +1,31 @@
 # WeddingInvitation · Mùa Thương
-Website tạo thiệp cưới online cho nhiều người dùng: kho 3 mẫu gốc, thiết lập thông tin, preview, lưu bản nháp, xuất bản link, QR, RSVP và dashboard. MVP, chưa có thanh toán, media upload, admin mẫu và nhạc nền.
+Nền tảng thiệp cưới trực tuyến cho nhiều cặp đôi, lấy cảm hứng từ trải nghiệm công khai của KetDuyen, dùng nhận diện, mã nguồn, nội dung và hình ảnh AI tự tạo riêng.
 
-## Chạy local
-Node.js 22+ (đã dùng Node 24). Tại thư mục root:
-```bash
-npm ci
+## Chức năng
+- Trang chủ phong cách điện ảnh, cổng hoa hồng, hiệu ứng mở cổng có bỏ qua và giảm chuyển động.
+- Kho 9 mẫu thiệp, tìm kiếm có bỏ dấu tiếng Việt, lọc 6 phong cách, trang mẫu riêng.
+- Tạo/chỉnh thiệp với nội dung, ảnh cưới bằng URL HTTPS, câu chuyện, ngày giờ, địa điểm, dress code và xem trước.
+- Đăng ký/đăng nhập Supabase Auth, bản nháp, xuất bản/thu hồi, QR, Google Maps, đếm ngược và RSVP; dashboard chủ thiệp.
+- Giai đoạn thử nghiệm: chưa thanh toán, chưa upload album trực tiếp, chưa có nhạc nền hoặc admin. Hình minh họa không phải ảnh cưới của người dùng.
+
+## Chạy trên máy cá nhân
+Node.js 22+ (đã kiểm tra Node 24). Chạy tại root: `npm ci`.
+Để chạy dữ liệu thật, dùng project Supabase riêng `weddingInvitation`, nhận file cấu hình riêng từ người quản lý hoặc tự sao chép hai `.env.example` thành `apps/api/.env` và `apps/web/.env.local`, lấy Project URL và **publishable key** tại Dashboard. Không cần service role/secret key. Chỉ để đúng project trong các env; không commit env thật.
 ```
-Copy `apps/api/.env.example` thành `apps/api/.env`; mặc định bật demo explicit. Copy `apps/web/.env.example` thành `apps/web/.env.local`. Chạy hai terminal:
-```bash
 npm run dev:api
 npm run dev:web
 ```
-Mở http://localhost:3000. Demo data trong RAM, reset khi API restart; demo token tách riêng mỗi phiên. Link chỉ truy cập trên môi trường local hiện tại. Không triển khai demo công khai.
+Chạy với hai terminal riêng, mở http://localhost:3000.
+Nếu muốn demo nội bộ không dùng Supabase: trong API env đặt DEMO_MODE=true, bỏ NEXT_PUBLIC_SUPABASE_URL và KEY phía web; demo RAM, reset khi API khởi động lại, chỉ lắng nghe localhost.
 
-## Kết nối Supabase riêng
-1. Tạo một project riêng, không dùng chung project hiện hữu. Chạy migration trong thư mục supabase/migrations vào project mới (kiểm tra không trùng bảng).
-2. Trong API .env, đặt DEMO_MODE=false, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY từ dashboard; secret chỉ ở backend.
-3. Trong web .env.local, điền NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY và NEXT_PUBLIC_API_URL. Cấu hình Auth redirect/domain cho môi trường deploy. Production cần HTTPS, chính xác WEB_ORIGIN và giới hạn tốc độ bền vững cho các endpoint công khai.
-4. Test đăng ký/đăng nhập và RLS; chưa áp dụng migration lên project thật trong bản này. Không bật demo trong production.
+## Supabase
+Migrations nằm ở `supabase/migrations`; ba migrations đã được áp dụng vào project weddingInvitation ngày 27/12/2026, không chạy lại trên project đang hoạt động. Không dùng Pixelmart. RLS chủ thiệp kiểm soát đọc/tạo/sửa dữ liệu; API dùng JWT từng request và publishable key. Khách chỉ đọc được thiệp published theo slug ngẫu nhiên và gửi RSVP qua hai RPC với trường giới hạn. Các chức năng đặc quyền thuộc schema riêng không expose; có kiểm soát tốc độ ở cả API và DB. Test SQL đã chạy với tài khoản tổng hợp trong transaction rollback, project còn trống sau test.
+
+Khi triển khai thật, dùng HTTPS, cấu hình WEB_ORIGIN / NEXT_PUBLIC_API_URL, Auth Site URL và redirect URLs, kiểm tra email đăng ký & xác nhận; dùng chống spam bổ sung trước public production. Ảnh ngoài bằng URL HTTPS do chủ thiệp cung cấp; ảnh phải được phép sử dụng và truy cập công khai khi xuất bản.
 
 ## Kiểm thử
-```bash
+```
 npm test
 npm run build
 ```
-Backend: Express/Node, Supabase Auth/PostgreSQL; web: Next.js App Router/React. Migration dùng RLS, thu hồi quyền truy cập trực tiếp từ anon và authenticated; backend kiểm tra ownership trước khi đọc/ghi. Không cam kết production security trước kiểm thử trên Supabase thật.
+Mã nguồn: Next.js App Router / React, Node.js / Express, Supabase PostgreSQL / Auth. Không chứa secret hay khóa service role.
